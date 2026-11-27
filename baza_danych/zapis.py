@@ -1,59 +1,84 @@
-import pyodbc
+import math
+from typing import Any
 import pandas as pd
 
+from .konfiguracja import KonfiguracjaBazy, otworz_polaczenie, pelna_nazwa_tabeli
 
-def zapisz_zmiany_w_bazie(df: pd.DataFrame, row_idx: int):
-    server = r'localhost\SQLEXPRESS'
-    database = 'D_UKR'
 
-    conn_str = (
-            r'DRIVER={ODBC Driver 17 for SQL Server};'
-            r'SERVER=' + server + ';'
-                                  r'DATABASE=' + database + ';'
-                                                            r'Trusted_Connection=yes;'
-    )
+def _waliduj_nazwe_kolumny(kolumna: str) -> str:
+    """Zapobiega wyjściu poza nawiasy kwadratowe w nazwie kolumny SQL."""
+    if not kolumna or "[" in kolumna or "]" in kolumna or "\x00" in kolumna:
+        raise ValueError(f"Nieprawidłowa nazwa kolumny: '{kolumna}'")
+    return kolumna
 
+
+def _normalizuj_wartosc_sql(val: Any) -> Any:
+    """Konwertuje wartości NaN/numpy na natywne typy Pythona lub None (SQL NULL)."""
+    if val is None:
+        return None
+    if isinstance(val, float) and math.isnan(val):
+        return None
+    if not isinstance(val, (list, dict, tuple, set)) and pd.isna(val):
+        return None
+    if hasattr(val, "item"):
+        return val.item()
+    return val
+
+
+def zapisz_rekord_w_bazie(
+    record_id: int,
+    dane_rekordu: dict[str, Any],
+    conn=None,
+    konfig: KonfiguracjaBazy | None = None,
+) -> int:
+    """Aktualizuje pola wskazanego rekordu w bazie MS SQL i zwraca liczbę zmienionych wierszy."""
+    kolumny_do_zmiany = [
+        _waliduj_nazwe_kolumny(col)
+        for col in dane_rekordu.keys()
+        if col.lower() != "id"
+    ]
+    if not kolumny_do_zmiany:
+        raise ValueError("Brak kolumn do aktualizacji.")
+
+    tabela = pelna_nazwa_tabeli(konfig)
+    set_clause = ", ".join(f"[{col}] = ?" for col in kolumny_do_zmiany)
+    query = f"UPDATE {tabela} SET {set_clause} WHERE [id] = ?"
+
+    wartosci = [_normalizuj_wartosc_sql(dane_rekordu[col]) for col in kolumny_do_zmiany]
+    wartosci.append(int(record_id))
+
+    zamknij = conn is None
+    polaczenie = conn if conn is not None else otworz_polaczenie(konfig)
     try:
-        # Otwieramy nowe połączenie
-        conn = pyodbc.connect(conn_str)
-        cursor = conn.cursor()
-
-        # Pobieramy ID edytowanego wiersza
-        record_id = int(df.at[row_idx, 'id'])
-
-        # Wyłuskujemy nazwy wszystkich kolumn, oprócz 'id'
-        kolumny_do_zmiany = [col for col in df.columns if col.lower() != 'id']
-
-        # Budujemy część zapytania: SET [kolumna1] = ?, [kolumna2] = ? ...
-        set_clause = ", ".join([f"[{col}] = ?" for col in kolumny_do_zmiany])
-
-        # Zapytanie SQL
-        query = f"UPDATE [D_UKR].[dbo].[t_tiles] SET {set_clause} WHERE [id] = ?"
-
-        # Zbieramy zaktualizowane wartości z tabeli
-        wartosci = []
-        for col in kolumny_do_zmiany:
-            val = df.at[row_idx, col]
-
-            if pd.isna(val):
-                wartosci.append(None)  # Zamienia puste wartości (NaN) na SQL-owe NULL
-            elif hasattr(val, 'item'):
-                wartosci.append(val.item())
-            else:
-                wartosci.append(val)
-
-        wartosci.append(record_id)
-
+        cursor = polaczenie.cursor()
         cursor.execute(query, wartosci)
-
-        conn.commit()
-
-        print(f"\n[SUKCES] Zmiany dla rekordu ID {record_id} zostały trwale zapisane w bazie MS SQL!")
-
-    except pyodbc.Error as e:
-        print(f"\n[BŁĄD SQL] Nie udało się zapisać zmian w bazie: {e}")
-    except Exception as e:
-        print(f"\n[BŁĄD] Wystąpił niespodziewany problem podczas zapisu: {e}")
+        if cursor.rowcount == 0:
+            polaczenie.rollback()
+            raise LookupError(f"Nie znaleziono rekordu o ID {int(record_id)}.")
+        polaczenie.commit()
+        return cursor.rowcount
+    except Exception:
+        try:
+            polaczenie.rollback()
+        except Exception:
+            pass
+        raise
     finally:
-        if 'conn' in locals():
-            conn.close()
+        if zamknij:
+            polaczenie.close()
+
+
+def zapisz_zmiany_w_bazie(
+    df: pd.DataFrame,
+    row_idx: int,
+    conn=None,
+    konfig: KonfiguracjaBazy | None = None,
+) -> int:
+    """Adapter kompatybilnościowy zapisujący wiersz DataFrame poprzez zapisz_rekord_w_bazie."""
+    record_id = int(df.at[row_idx, "id"])
+    dane_rekordu = {
+        col: df.at[row_idx, col]
+        for col in df.columns
+        if col.lower() != "id"
+    }
+    return zapisz_rekord_w_bazie(record_id, dane_rekordu, conn=conn, konfig=konfig)
