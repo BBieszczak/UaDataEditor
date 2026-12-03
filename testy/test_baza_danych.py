@@ -3,8 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from baza_danych import (
-    otworz_polaczenie,
-    pobierz_konfiguracje_bazy,
+    pelna_nazwa_tabeli,
     pobierz_rekord_po_id,
     pobierz_rekordy_wskaznika,
     pobierz_wskazniki,
@@ -16,14 +15,10 @@ class TestKonfiguracjiIWczytywania(unittest.TestCase):
     @patch("baza_danych.konfiguracja.load_dotenv")
     def test_domyslna_konfiguracja_i_connection_string(self, _mock_dotenv):
         with patch.dict(os.environ, {}, clear=True):
-            konfig = pobierz_konfiguracje_bazy()
-            conn_str = zbuduj_connection_string(konfig)
+            tabela = pelna_nazwa_tabeli()
+            conn_str = zbuduj_connection_string()
 
-        self.assertEqual(konfig.server, r"localhost\SQLEXPRESS")
-        self.assertEqual(konfig.database, "D_UKR")
-        self.assertEqual(konfig.schema, "dbo")
-        self.assertEqual(konfig.table, "t_tiles")
-        self.assertTrue(konfig.trusted_connection)
+        self.assertEqual(tabela, "[D_UKR].[dbo].[t_tiles]")
         self.assertIn("DRIVER={ODBC Driver 17 for SQL Server}", conn_str)
         self.assertIn(r"SERVER=localhost\SQLEXPRESS", conn_str)
         self.assertIn("DATABASE=D_UKR", conn_str)
@@ -53,19 +48,14 @@ class TestKonfiguracjiIWczytywania(unittest.TestCase):
 
         with patch.dict(os.environ, {"DB_NAME": "D_UKR; DROP TABLE"}, clear=True):
             with self.assertRaises(ValueError):
-                pobierz_konfiguracje_bazy()
+                pelna_nazwa_tabeli()
 
-    @patch("baza_danych.konfiguracja.pyodbc", None)
-    def test_otworz_polaczenie_bez_pyodbc_zglasza_czytelny_blad(self):
-        with self.assertRaises(ModuleNotFoundError):
-            otworz_polaczenie()
-
-    @patch("baza_danych.konfiguracja.pyodbc")
-    def test_pobierz_wskazniki_otwiera_i_zamyka_polaczenie(self, mock_pyodbc):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_pobierz_wskazniki_otwiera_i_zamyka_polaczenie(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_cursor.fetchall.return_value = [("Bezrobocie",), ("Ludność",)]
-        mock_pyodbc.connect.return_value = mock_conn
+        mock_connect.return_value = mock_conn
         mock_conn.cursor.return_value = mock_cursor
 
         wynik = pobierz_wskazniki()

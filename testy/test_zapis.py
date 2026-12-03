@@ -1,31 +1,30 @@
 import unittest
 from unittest.mock import MagicMock, patch
-import pandas as pd
 
-from baza_danych import zapisz_rekord_w_bazie, zapisz_zmiany_w_bazie
+from baza_danych import zapisz_rekord_w_bazie
 
 
 class TestZapisuDoBazy(unittest.TestCase):
-    @patch("baza_danych.konfiguracja.pyodbc")
-    def test_zapisz_zmiany_w_bazie_adapter_dataframe(self, mock_pyodbc):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_w_bazie_buduje_poprawne_zapytanie_update(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 1
-        mock_pyodbc.connect.return_value = mock_conn
+        mock_connect.return_value = mock_conn
         mock_conn.cursor.return_value = mock_cursor
 
-        df = pd.DataFrame(
+        wynik = zapisz_rekord_w_bazie(
+            99,
             {
-                "id": [99],
-                "indicator_name": ["Wskaźnik testowy"],
-                "year": [2024],
-                "value_change_percent": [15.5],
-            }
+                "id": 99,
+                "indicator_name": "Wskaźnik testowy",
+                "year": 2024,
+                "value_change_percent": 15.5,
+            },
         )
 
-        zapisz_zmiany_w_bazie(df, row_idx=0)
-
-        mock_pyodbc.connect.assert_called_once()
+        self.assertEqual(wynik, 1)
+        mock_connect.assert_called_once()
         mock_cursor.execute.assert_called_once()
         mock_conn.commit.assert_called_once()
         mock_conn.close.assert_called_once()
@@ -37,15 +36,14 @@ class TestZapisuDoBazy(unittest.TestCase):
         czesc_set = zapytanie_sql.split("WHERE")[0]
         self.assertNotIn("[id] = ?", czesc_set)
         self.assertTrue(zapytanie_sql.endswith("WHERE [id] = ?"))
-
         self.assertEqual(wartosci, ["Wskaźnik testowy", 2024, 15.5, 99])
 
-    @patch("baza_danych.konfiguracja.pyodbc")
-    def test_zapisz_rekord_w_bazie_mapuje_nan_i_none(self, mock_pyodbc):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_w_bazie_mapuje_nan_i_none(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 1
-        mock_pyodbc.connect.return_value = mock_conn
+        mock_connect.return_value = mock_conn
         mock_conn.cursor.return_value = mock_cursor
 
         wynik = zapisz_rekord_w_bazie(
@@ -68,12 +66,12 @@ class TestZapisuDoBazy(unittest.TestCase):
         mock_conn.commit.assert_called_once()
         mock_conn.close.assert_called_once()
 
-    @patch("baza_danych.konfiguracja.pyodbc")
-    def test_zapisz_rekord_w_bazie_nieistniejace_id_rzuca_blad(self, mock_pyodbc):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_w_bazie_nieistniejace_id_rzuca_blad(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 0
-        mock_pyodbc.connect.return_value = mock_conn
+        mock_connect.return_value = mock_conn
         mock_conn.cursor.return_value = mock_cursor
 
         with self.assertRaises(LookupError):
@@ -83,12 +81,12 @@ class TestZapisuDoBazy(unittest.TestCase):
         mock_conn.rollback.assert_called()
         mock_conn.close.assert_called_once()
 
-    @patch("baza_danych.konfiguracja.pyodbc")
-    def test_zapisz_rekord_w_bazie_propaguje_blad_sql(self, mock_pyodbc):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_w_bazie_propaguje_blad_sql(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_cursor.execute.side_effect = RuntimeError("Błąd zapisu SQL")
-        mock_pyodbc.connect.return_value = mock_conn
+        mock_connect.return_value = mock_conn
         mock_conn.cursor.return_value = mock_cursor
 
         with self.assertRaises(RuntimeError):
