@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card edit-card">
+    <div class="edit-header">
+        <h2>Edytujesz rekord (ID: {{ record_id }})</h2>
+        <a href="{{ powrot_url }}" class="btn btn-secondary btn-sm">Powrót do listy</a>
+    </div>
+
+    <form method="post" action="/rekord/{{ record_id }}{% if powrot_wskaznik %}?wskaznik={{ powrot_wskaznik | urlencode }}{% endif %}">
+        <div class="edit-body">
+            {% if blad_bazy %}
+            <div class="alert alert-error" role="alert">
+                <strong>Błąd zapisu:</strong> {{ blad_bazy }}
+            </div>
+            {% endif %}
+
+            {% if bledy %}
+            <div class="alert alert-error" role="alert">
+                <strong>Popraw błędne pola przed zapisem:</strong>
+                <ul>
+                    {% for komunikat in bledy.values() %}
+                    <li>{{ komunikat }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% for col, val in wartosci.items() %}
+            {% set tekst = '' if val is none else val | string %}
+            {% set err = bledy.get(col) %}
+            {% set readonly = col.lower() == 'id' %}
+            <div class="form-row">
+                <label class="form-label" for="pole-{{ col }}">{{ col }}:</label>
+                <div>
+                    {% if col.lower().startswith(('description', 'info', 'opis')) or tekst | length > 80 or '\n' in tekst %}
+                    <textarea
+                        id="pole-{{ col }}"
+                        name="{{ col }}"
+                        class="form-control{% if err %} form-control-error{% endif %}"
+                        {% if readonly %}readonly{% endif %}
+                    >{{ tekst }}</textarea>
+                    {% else %}
+                    <input
+                        id="pole-{{ col }}"
+                        name="{{ col }}"
+                        type="text"
+                        value="{{ tekst }}"
+                        class="form-control{% if err %} form-control-error{% endif %}"
+                        {% if readonly %}readonly{% endif %}
+                    >
+                    {% endif %}
+                    {% if err %}
+                    <span class="field-error">{{ err }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="edit-footer">
+            <a href="{{ powrot_url }}" class="btn btn-secondary">Anuluj</a>
+            <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,30 +1,41 @@
-import pandas as pd
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+KOLUMNY_CALKOWITE = ("id", "order", "year")
+KOLUMNY_PROCENTOWE = ("value_change_percent", "value_share_percent")
 
 
-def waliduj_wartosc(new_value: str, col_name: str, col_type) -> any:
-    """
-    Sprawdza i konwertuje wartość tekstową na odpowiedni typ.
-    """
-    # 0. Jeśli pole jest całkowicie puste, zwracamy None (w bazie zapisze się jako NULL)
-    if str(new_value).strip() == "":
+def waliduj_wartosc(new_value: str | None, col_name: str, col_type: Any = None) -> Any:
+    """Sprawdza i konwertuje wartość tekstową na typ docelowy lub None."""
+    if new_value is None or str(new_value).strip() == "":
         return None
-
-    # 1. Kolumny wymuszające typ liczby całkowitej
-    kolumny_calkowite = ['id', 'order', 'year']
-    if col_name in kolumny_calkowite:
+    if col_name in KOLUMNY_CALKOWITE:
         try:
             return int(new_value)
         except ValueError:
             raise ValueError(f"Wymagana liczba całkowita dla '{col_name}', a podano '{new_value}'")
-
-    # 2. Kolumny procentowe
-    kolumny_procentowe = ['value_change_percent', 'value_share_percent']
-    if col_name in kolumny_procentowe:
-        czysta_wartosc = str(new_value).replace('%', '').replace(',', '.').strip()
+    if col_name in KOLUMNY_PROCENTOWE:
+        czysta = str(new_value).replace("%", "").replace(",", ".").strip()
         try:
-            return float(czysta_wartosc)
+            return float(czysta)
         except ValueError:
             raise ValueError(f"Wymagana liczba (np. 15.5) dla '{col_name}', a podano '{new_value}'")
-
-    # 3. Pozostałe kolumny traktujemy jako tekst (str)
     return str(new_value)
+
+
+def waliduj_dane_rekordu(
+    dane_formularza: Mapping[str, Any],
+    kolumny: Iterable[str],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Waliduje edytowalne kolumny rekordu i zwraca (wartości, błędy_per_pole)."""
+    zwalidowane: dict[str, Any] = {}
+    bledy: dict[str, str] = {}
+    for col in kolumny:
+        if col.lower() == "id":
+            continue
+        raw = dane_formularza.get(col, "")
+        try:
+            zwalidowane[col] = waliduj_wartosc("" if raw is None else str(raw), col)
+        except ValueError as exc:
+            bledy[col] = str(exc)
+    return zwalidowane, bledy

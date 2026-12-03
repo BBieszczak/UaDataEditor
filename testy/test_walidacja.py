@@ -1,59 +1,50 @@
 import unittest
-from edycja.walidacja import waliduj_wartosc
+from edycja.walidacja import waliduj_dane_rekordu, waliduj_wartosc
 
 
 class TestWalidatoraBazy(unittest.TestCase):
-
     def test_puste_pola_zwracaja_none(self):
-        # Sprawdzamy, czy funkcja poprawnie interpretuje puste miejsca jako NULL (None)
-        self.assertIsNone(waliduj_wartosc("", "value_change_percent", None))
-        self.assertIsNone(waliduj_wartosc("   ", "year", None))
-        # Test na tabulatory i znaki nowej linii
-        self.assertIsNone(waliduj_wartosc(" \t \n ", "description_pl", None))
+        for val in ("", "   ", " \t \n ", None):
+            with self.subTest(val=val):
+                self.assertIsNone(waliduj_wartosc(val, "year"))
 
-    def test_kolumny_liczbowe_calkowite(self):
-        # Poprawne wartości (w tym ze spacjami wokół)
-        self.assertEqual(waliduj_wartosc("2024", "year", None), 2024)
-        self.assertEqual(waliduj_wartosc(" 5 ", "order", None), 5)
-        self.assertEqual(waliduj_wartosc("123", "id", None), 123)
+    def test_kolumny_calkowite(self):
+        self.assertEqual(waliduj_wartosc("2024", "year"), 2024)
+        self.assertEqual(waliduj_wartosc(" 5 ", "order"), 5)
+        self.assertEqual(waliduj_wartosc("123", "id"), 123)
 
-        # Oczekiwane wyrzucenie błędu ValueError przy niepoprawnych danych
-        with self.assertRaises(ValueError):
-            waliduj_wartosc("rok 2024", "year", None)  # tekst z liczbą
-        with self.assertRaises(ValueError):
-            waliduj_wartosc("2024.5", "year", None)  # ułamek w miejscu na liczbę całkowitą
-        with self.assertRaises(ValueError):
-            waliduj_wartosc("20,5", "order", None)  # przecinek w miejscu na liczbę całkowitą
+        for bad in ("rok 2024", "2024.5", "20,5"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                waliduj_wartosc(bad, "year")
 
-    def test_kolumny_procentowe_i_zmiennoprzecinkowe(self):
-        # Testowanie różnego zapisu ułamków
-        self.assertEqual(waliduj_wartosc("15.5", "value_change_percent", None), 15.5)
-        self.assertEqual(waliduj_wartosc("15,5", "value_share_percent", None), 15.5)
-        self.assertEqual(waliduj_wartosc(" 12% ", "value_change_percent", None), 12.0)
-        self.assertEqual(waliduj_wartosc("-5,2%", "value_share_percent", None), -5.2)
+    def test_kolumny_procentowe(self):
+        self.assertEqual(waliduj_wartosc("15.5", "value_change_percent"), 15.5)
+        self.assertEqual(waliduj_wartosc("15,5", "value_share_percent"), 15.5)
+        self.assertEqual(waliduj_wartosc(" 12% ", "value_change_percent"), 12.0)
+        self.assertEqual(waliduj_wartosc("-5,2%", "value_share_percent"), -5.2)
+        self.assertEqual(waliduj_wartosc("0", "value_change_percent"), 0.0)
 
-        # Całkowite liczby w polach procentowych (np. dokładnie 100%)
-        self.assertEqual(waliduj_wartosc("0", "value_change_percent", None), 0.0)
-        self.assertEqual(waliduj_wartosc("100", "value_share_percent", None), 100.0)
-
-        # Błędy, które powinny zostać zablokowane
-        with self.assertRaises(ValueError):
-            waliduj_wartosc("brak danych", "value_change_percent", None)
-        with self.assertRaises(ValueError):
-            waliduj_wartosc("15.5.5", "value_share_percent", None)  # za dużo kropek
+        for bad in ("brak danych", "15.5.5"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                waliduj_wartosc(bad, "value_change_percent")
 
     def test_kolumny_tekstowe(self):
-        # Zwykły tekst powinien zostać zwrócony bez zmian
-        oczekiwany_tekst = "Urodzeni w Ukrainie"
-        self.assertEqual(waliduj_wartosc(oczekiwany_tekst, "description_pl", None), oczekiwany_tekst)
+        self.assertEqual(waliduj_wartosc("Zażółć gęślą jaźń", "info_pl"), "Zażółć gęślą jaźń")
+        self.assertEqual(waliduj_wartosc("123", "teryt"), "123")
+        self.assertEqual(waliduj_wartosc("15.5%", "value_pl"), "15.5%")
 
-        # Testowanie polskich znaków diakrytycznych
-        self.assertEqual(waliduj_wartosc("Zażółć gęślą jaźń", "info_pl", None), "Zażółć gęślą jaźń")
+    def test_waliduj_dane_rekordu(self):
+        kolumny = ["id", "indicator_name", "year", "order", "value_change_percent", "description_pl"]
 
-        # Liczby lub procenty wpisane w pole tekstowe (powinny być zamienione na string)
-        self.assertEqual(waliduj_wartosc("123", "teryt", None), "123")
-        self.assertEqual(waliduj_wartosc("15.5%", "value_pl", None), "15.5%")
+        dane, bledy = waliduj_dane_rekordu(
+            {"id": "999", "indicator_name": "Ludność", "year": "2025", "order": "", "value_change_percent": "-5,2%", "description_pl": "Opis"},
+            kolumny,
+        )
+        self.assertEqual(bledy, {})
+        self.assertEqual(dane, {"indicator_name": "Ludność", "year": 2025, "order": None, "value_change_percent": -5.2, "description_pl": "Opis"})
 
-
-if __name__ == "__main__":
-    unittest.main()
+        _, bledy_wiele = waliduj_dane_rekordu(
+            {"indicator_name": "Ludność", "year": "2025.5", "order": "1", "value_change_percent": "błąd", "description_pl": "Opis"},
+            kolumny,
+        )
+        self.assertEqual(set(bledy_wiele.keys()), {"year", "value_change_percent"})

@@ -1,51 +1,56 @@
 import unittest
-from unittest.mock import patch, MagicMock
-import pandas as pd
-from baza_danych import zapisz_zmiany_w_bazie
+from unittest.mock import MagicMock, patch
+
+from baza_danych import zapisz_rekord_w_bazie
+
+
+def _mock_connect(mock_connect, rowcount=1):
+    conn, cur = MagicMock(), MagicMock()
+    cur.rowcount = rowcount
+    conn.cursor.return_value = cur
+    mock_connect.return_value = conn
+    return conn, cur
+
 
 class TestZapisuDoBazy(unittest.TestCase):
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_buduje_update_i_pomija_id(self, mock_connect):
+        conn, cur = _mock_connect(mock_connect)
 
-    # Używamy patch, aby przechwycić wywołanie pyodbc.connect i zapobiec prawdziwemu połączeniu z SQL
-    @patch('baza_danych.zapis.pyodbc.connect')
-    def test_generowanie_zapytania_update(self, mock_connect):
-        # Konfiguracja fałszywego połączenia (mock)
-        mock_conn = MagicMock()
-        mock_cursor = MagicMock()
-        mock_connect.return_value = mock_conn
-        mock_conn.cursor.return_value = mock_cursor
+        wynik = zapisz_rekord_w_bazie(99, {"id": 99, "indicator_name": "Test", "year": 2024, "value_change_percent": 15.5})
 
-        # Przygotowanie testowych danych udających wycinek Twojej tabeli z Pandas
-        dane_testowe = {
-            'id': [99],
-            'indicator_name': ['Wskaźnik testowy'],
-            'year': [2024],
-            'value_change_percent': [15.5]
-        }
-        df = pd.DataFrame(dane_testowe)
+        self.assertEqual(wynik, 1)
+        sql, wartosci = cur.execute.call_args[0]
+        self.assertEqual(sql, "UPDATE [D_UKR].[dbo].[t_tiles] SET [indicator_name] = ?, [year] = ?, [value_change_percent] = ? WHERE [id] = ?")
+        self.assertEqual(wartosci, ["Test", 2024, 15.5, 99])
+        conn.commit.assert_called_once()
+        conn.close.assert_called_once()
 
-        # Wywołanie funkcji zapisującej dla wiersza o indeksie 0
-        zapisz_zmiany_w_bazie(df, row_idx=0)
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_mapuje_nan_i_none(self, mock_connect):
+        _conn, cur = _mock_connect(mock_connect)
 
-        # Sprawdzenie, czy funkcja próbowała otworzyć połączenie i wykonać zapytanie
-        mock_connect.assert_called_once()
-        mock_cursor.execute.assert_called_once()
-        mock_conn.commit.assert_called_once()
+        zapisz_rekord_w_bazie(42, {"description_pl": "Opis", "year": None, "value_share_percent": float("nan")})
 
-        # Pobranie zapytania i wartości, które funkcja próbowała wysłać do SQL
-        wywolanie = mock_cursor.execute.call_args
-        zapytanie_sql = wywolanie[0][0]
-        wartosci = wywolanie[0][1]
+        _sql, wartosci = cur.execute.call_args[0]
+        self.assertEqual(wartosci, ["Opis", None, None, 42])
 
-        # Weryfikacja struktury zapytania SQL
-        self.assertIn("UPDATE [D_UKR].[dbo].[t_tiles] SET", zapytanie_sql)
-        self.assertIn("[indicator_name] = ?", zapytanie_sql)
-        self.assertIn("[year] = ?", zapytanie_sql)
-        czesc_set = zapytanie_sql.split("WHERE")[0]
-        self.assertNotIn("[id] = ?", czesc_set)  # ID nie może być w sekcji SET
-        self.assertTrue(zapytanie_sql.endswith("WHERE [id] = ?"))
+    @patch("baza_danych.konfiguracja.pyodbc.connect")
+    def test_zapisz_rekord_nieistniejace_id_i_blad_sql(self, mock_connect):
+        conn, _cur = _mock_connect(mock_connect, rowcount=0)
+        with self.assertRaises(LookupError):
+            zapisz_rekord_w_bazie(9999, {"description_pl": "Test"})
+        conn.commit.assert_not_called()
+        conn.rollback.assert_called_once()
 
-        # Weryfikacja przekazanych wartości (czy ID wylądowało na samym końcu pod WHERE)
-        self.assertEqual(wartosci[0], 'Wskaźnik testowy')
-        self.assertEqual(wartosci[1], 2024)
-        self.assertEqual(wartosci[2], 15.5)
-        self.assertEqual(wartosci[-1], 99) # Ostatnia wartość w liście musi odpowiadać ID
+        conn_err, cur_err = _mock_connect(mock_connect)
+        cur_err.execute.side_effect = RuntimeError("Błąd SQL")
+        with self.assertRaises(RuntimeError):
+            zapisz_rekord_w_bazie(10, {"description_pl": "Test"})
+        conn_err.rollback.assert_called_once()
+        conn_err.close.assert_called_once()
+
+    def test_zapisz_rekord_blokuje_puste_kolumny_i_niebezpieczne_nazwy(self):
+        for dane in ({"id": 10}, {"year]; DROP TABLE t_tiles;--": 2024}):
+            with self.subTest(dane=dane), self.assertRaises(ValueError):
+                zapisz_rekord_w_bazie(10, dane)
