@@ -1,5 +1,5 @@
 import unittest
-from edycja.walidacja import waliduj_wartosc
+from edycja.walidacja import waliduj_dane_rekordu, waliduj_wartosc
 
 
 class TestWalidatoraBazy(unittest.TestCase):
@@ -10,6 +10,7 @@ class TestWalidatoraBazy(unittest.TestCase):
         self.assertIsNone(waliduj_wartosc("   ", "year", None))
         # Test na tabulatory i znaki nowej linii
         self.assertIsNone(waliduj_wartosc(" \t \n ", "description_pl", None))
+        self.assertIsNone(waliduj_wartosc(None, "description_pl"))
 
     def test_kolumny_liczbowe_calkowite(self):
         # Poprawne wartości (w tym ze spacjami wokół)
@@ -53,6 +54,47 @@ class TestWalidatoraBazy(unittest.TestCase):
         # Liczby lub procenty wpisane w pole tekstowe (powinny być zamienione na string)
         self.assertEqual(waliduj_wartosc("123", "teryt", None), "123")
         self.assertEqual(waliduj_wartosc("15.5%", "value_pl", None), "15.5%")
+
+    def test_waliduj_dane_rekordu_poprawne_i_wiele_bledow_naraz(self):
+        kolumny = ["id", "indicator_name", "year", "order", "value_change_percent", "description_pl"]
+
+        zwalidowane, bledy = waliduj_dane_rekordu(
+            {
+                "id": "999",
+                "indicator_name": "Ludność",
+                "year": "2025",
+                "order": "",
+                "value_change_percent": "-5,2%",
+                "description_pl": "Opis testowy",
+            },
+            kolumny,
+        )
+        self.assertEqual(bledy, {})
+        self.assertNotIn("id", zwalidowane)
+        self.assertEqual(
+            zwalidowane,
+            {
+                "indicator_name": "Ludność",
+                "year": 2025,
+                "order": None,
+                "value_change_percent": -5.2,
+                "description_pl": "Opis testowy",
+            },
+        )
+
+        _, bledy_wiele = waliduj_dane_rekordu(
+            {
+                "indicator_name": "Ludność",
+                "year": "2025.5",
+                "order": "1",
+                "value_change_percent": "błąd",
+                "description_pl": "Opis",
+            },
+            kolumny,
+        )
+        self.assertIn("year", bledy_wiele)
+        self.assertIn("value_change_percent", bledy_wiele)
+        self.assertEqual(len(bledy_wiele), 2)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
-from .walidacja import waliduj_wartosc
+from .walidacja import opis_typu_pola, waliduj_dane_rekordu, waliduj_wartosc
 
 __all__ = [
+    "opis_typu_pola",
+    "waliduj_dane_rekordu",
     "waliduj_wartosc",
     "wybierz_wskaznik",
     "wybierz_rekord",
