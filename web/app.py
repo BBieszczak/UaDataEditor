@@ -27,13 +27,7 @@ def _url_listy(wskaznik: str | None = None, zapisano: int | None = None) -> str:
     return f"/?{urlencode(params)}" if params else "/"
 
 
-def _render_index(
-    request: Request,
-    wskaznik: str | None = None,
-    zapisano: int | None = None,
-    blad: str | None = None,
-    status_code: int = 200,
-):
+def _render_index(request: Request, wskaznik: str | None = None, zapisano: int | None = None, blad: str | None = None, status_code: int = 200):
     wybrany = (wskaznik or "").strip()
     wskazniki, rekordy = [], []
     if blad is None:
@@ -44,47 +38,39 @@ def _render_index(
         except Exception as exc:
             blad, status_code = str(exc), 503
 
-    return templates.TemplateResponse(
-        request,
-        "index.html",
-        {
-            "tytul": "Zarządzanie Bazą D_UKR",
-            "wskazniki": wskazniki,
-            "wybrany_wskaznik": wybrany,
-            "rekordy": rekordy,
-            "zapisano": zapisano,
-            "blad_bazy": blad,
-        },
-        status_code=status_code,
-    )
+    ctx = {
+        "tytul": "Zarządzanie Bazą D_UKR",
+        "wskazniki": wskazniki,
+        "wybrany_wskaznik": wybrany,
+        "rekordy": rekordy,
+        "zapisano": zapisano,
+        "blad_bazy": blad,
+    }
+    return templates.TemplateResponse(request, "index.html", ctx, status_code=status_code)
 
 
 def _render_edycja(
     request: Request,
     record_id: int,
     wartosci: dict[str, Any],
-    powrot_wskaznik: str,
+    powrot: str,
     bledy: dict[str, str] | None = None,
     blad_bazy: str | None = None,
     status_code: int = 200,
 ):
-    return templates.TemplateResponse(
-        request,
-        "edycja.html",
-        {
-            "tytul": f"Edycja rekordu (ID: {record_id})",
-            "record_id": record_id,
-            "wartosci": wartosci,
-            "bledy": bledy or {},
-            "blad_bazy": blad_bazy,
-            "powrot_url": _url_listy(powrot_wskaznik),
-            "powrot_wskaznik": powrot_wskaznik,
-        },
-        status_code=status_code,
-    )
+    ctx = {
+        "tytul": f"Edycja rekordu (ID: {record_id})",
+        "record_id": record_id,
+        "wartosci": wartosci,
+        "bledy": bledy or {},
+        "blad_bazy": blad_bazy,
+        "powrot_url": _url_listy(powrot),
+        "powrot_wskaznik": powrot,
+    }
+    return templates.TemplateResponse(request, "edycja.html", ctx, status_code=status_code)
 
 
-def _pobierz_rekord_lub_blad(request: Request, record_id: int, wskaznik: str):
+def _pobierz_rekord(request: Request, record_id: int, wskaznik: str):
     try:
         rekord = pobierz_rekord_po_id(record_id)
     except Exception as exc:
@@ -101,7 +87,7 @@ def strona_glowna(request: Request, wskaznik: str | None = None, zapisano: int |
 
 @app.get("/rekord/{record_id}", response_class=HTMLResponse)
 def formularz_edycji(request: Request, record_id: int, wskaznik: str | None = None):
-    rekord, blad_resp = _pobierz_rekord_lub_blad(request, record_id, (wskaznik or "").strip())
+    rekord, blad_resp = _pobierz_rekord(request, record_id, (wskaznik or "").strip())
     if blad_resp:
         return blad_resp
     powrot = (wskaznik or rekord.get("indicator_name") or "").strip()
@@ -113,7 +99,7 @@ async def zapisz_edycje(request: Request, record_id: int, wskaznik: str | None =
     form_data = {k: str(v) for k, v in (await request.form()).items()}
     powrot = (wskaznik or form_data.get("indicator_name") or "").strip()
 
-    rekord, blad_resp = _pobierz_rekord_lub_blad(request, record_id, powrot)
+    rekord, blad_resp = _pobierz_rekord(request, record_id, powrot)
     if blad_resp:
         return blad_resp
 
