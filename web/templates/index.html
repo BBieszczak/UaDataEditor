@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if zapisano is not none %}
+<div class="alert alert-success" role="status">
+    <strong>Sukces:</strong> Zmiany dla rekordu ID {{ zapisano }} zostały trwale zapisane w bazie danych.
+</div>
+{% endif %}
+
+{% if blad_bazy %}
+<div class="alert alert-error" role="alert">
+    <strong>Błąd połączenia z bazą danych:</strong> {{ blad_bazy }}
+</div>
+{% endif %}
+
+<section class="card">
+    <form class="search-form" method="get" action="/">
+        <label for="wskaznik-select">Wybierz wskaźnik z listy:</label>
+        <select id="wskaznik-select" name="wskaznik" onchange="this.form.submit()">
+            <option value="">-- Wybierz wskaźnik --</option>
+            {% for nazwa in wskazniki %}
+            <option value="{{ nazwa }}" {% if nazwa == wybrany_wskaznik %}selected{% endif %}>
+                {{ nazwa }}
+            </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Pokaż rekordy</button>
+    </form>
+</section>
+
+<section class="card">
+    {% if not wybrany_wskaznik %}
+    <div class="empty-state">
+        Wybierz wskaźnik z powyższej listy, aby wyświetlić powiązane rekordy.
+    </div>
+    {% elif rekordy %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th class="col-id">ID</th>
+                    <th class="col-rok">Rok</th>
+                    <th>Opis wskaźnika (description_pl)</th>
+                    <th class="col-akcja">Akcja</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rekord in rekordy %}
+                <tr>
+                    <td class="col-id">{{ rekord.get('id', '') }}</td>
+                    <td class="col-rok">{{ rekord.get('year', '') if rekord.get('year') is not none else '' }}</td>
+                    <td>{{ rekord.get('description_pl', '') if rekord.get('description_pl') is not none else '' }}</td>
+                    <td class="col-akcja">
+                        <a class="btn btn-primary btn-sm"
+                           href="/rekord/{{ rekord.get('id') }}?wskaznik={{ wybrany_wskaznik | urlencode }}">
+                            Edytuj
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        Brak rekordów dla wybranego wskaźnika „{{ wybrany_wskaznik }}”.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

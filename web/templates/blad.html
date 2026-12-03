@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card">
+    <div class="alert alert-error" role="alert">
+        <strong>{{ tytul }}:</strong> {{ komunikat }}
+    </div>
+    <a href="{{ powrot_url }}" class="btn btn-primary">Powrót do listy wskaźników</a>
+</section>
+{% endblock %}

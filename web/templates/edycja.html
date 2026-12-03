@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card edit-card">
+    <div class="edit-header">
+        <h2>Edytujesz rekord (ID: {{ record_id }})</h2>
+        <a href="{{ powrot_url }}" class="btn btn-secondary btn-sm">Powrót do listy</a>
+    </div>
+
+    <form method="post" action="/rekord/{{ record_id }}{% if powrot_wskaznik %}?wskaznik={{ powrot_wskaznik | urlencode }}{% endif %}">
+        <div class="edit-body">
+            {% if blad_bazy %}
+            <div class="alert alert-error" role="alert">
+                <strong>Błąd zapisu:</strong> {{ blad_bazy }}
+            </div>
+            {% endif %}
+
+            {% if bledy %}
+            <div class="alert alert-error" role="alert">
+                <strong>Popraw błędne pola przed zapisem:</strong>
+                <ul>
+                    {% for nazwa, komunikat in bledy.items() %}
+                    <li>{{ komunikat }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% for pole in pola %}
+            <div class="form-row">
+                <label class="form-label" for="pole-{{ pole.nazwa }}">{{ pole.nazwa }}:</label>
+                <div>
+                    {% if pole.wieloliniowe %}
+                    <textarea
+                        id="pole-{{ pole.nazwa }}"
+                        name="{{ pole.nazwa }}"
+                        class="form-control{% if pole.blad %} form-control-error{% endif %}"
+                        {% if pole.tylko_odczyt %}readonly{% endif %}
+                    >{{ pole.wartosc }}</textarea>
+                    {% else %}
+                    <input
+                        id="pole-{{ pole.nazwa }}"
+                        name="{{ pole.nazwa }}"
+                        type="text"
+                        value="{{ pole.wartosc }}"
+                        class="form-control{% if pole.blad %} form-control-error{% endif %}"
+                        {% if pole.tylko_odczyt %}readonly{% endif %}
+                    >
+                    {% endif %}
+
+                    {% if pole.blad %}
+                    <span class="field-error">{{ pole.blad }}</span>
+                    {% else %}
+                    <span class="field-hint">{{ pole.wskazowka }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="edit-footer">
+            <a href="{{ powrot_url }}" class="btn btn-secondary">Anuluj</a>
+            <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
