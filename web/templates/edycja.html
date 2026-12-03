@@ -19,39 +19,39 @@
             <div class="alert alert-error" role="alert">
                 <strong>Popraw błędne pola przed zapisem:</strong>
                 <ul>
-                    {% for nazwa, komunikat in bledy.items() %}
+                    {% for komunikat in bledy.values() %}
                     <li>{{ komunikat }}</li>
                     {% endfor %}
                 </ul>
             </div>
             {% endif %}
 
-            {% for pole in pola %}
+            {% for col, val in wartosci.items() %}
+            {% set tekst = '' if val is none else val | string %}
+            {% set err = bledy.get(col) %}
+            {% set readonly = col.lower() == 'id' %}
             <div class="form-row">
-                <label class="form-label" for="pole-{{ pole.nazwa }}">{{ pole.nazwa }}:</label>
+                <label class="form-label" for="pole-{{ col }}">{{ col }}:</label>
                 <div>
-                    {% if pole.wieloliniowe %}
+                    {% if col.lower().startswith(('description', 'info', 'opis')) or tekst | length > 80 or '\n' in tekst %}
                     <textarea
-                        id="pole-{{ pole.nazwa }}"
-                        name="{{ pole.nazwa }}"
-                        class="form-control{% if pole.blad %} form-control-error{% endif %}"
-                        {% if pole.tylko_odczyt %}readonly{% endif %}
-                    >{{ pole.wartosc }}</textarea>
+                        id="pole-{{ col }}"
+                        name="{{ col }}"
+                        class="form-control{% if err %} form-control-error{% endif %}"
+                        {% if readonly %}readonly{% endif %}
+                    >{{ tekst }}</textarea>
                     {% else %}
                     <input
-                        id="pole-{{ pole.nazwa }}"
-                        name="{{ pole.nazwa }}"
+                        id="pole-{{ col }}"
+                        name="{{ col }}"
                         type="text"
-                        value="{{ pole.wartosc }}"
-                        class="form-control{% if pole.blad %} form-control-error{% endif %}"
-                        {% if pole.tylko_odczyt %}readonly{% endif %}
+                        value="{{ tekst }}"
+                        class="form-control{% if err %} form-control-error{% endif %}"
+                        {% if readonly %}readonly{% endif %}
                     >
                     {% endif %}
-
-                    {% if pole.blad %}
-                    <span class="field-error">{{ pole.blad }}</span>
-                    {% else %}
-                    <span class="field-hint">{{ pole.wskazowka }}</span>
+                    {% if err %}
+                    <span class="field-error">{{ err }}</span>
                     {% endif %}
                 </div>
             </div>

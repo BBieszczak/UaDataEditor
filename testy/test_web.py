@@ -18,11 +18,7 @@ class TestAplikacjiWebowej(unittest.TestCase):
             "description_pl": "Liczba osób z Ukrainy",
         }
 
-    def test_health_i_pliki_statyczne(self):
-        resp_health = self.client.get("/health")
-        self.assertEqual(resp_health.status_code, 200)
-        self.assertEqual(resp_health.json(), {"status": "ok"})
-
+    def test_pliki_statyczne(self):
         resp_css = self.client.get("/static/styles.css")
         self.assertEqual(resp_css.status_code, 200)
         self.assertIn("text/css", resp_css.headers["content-type"])

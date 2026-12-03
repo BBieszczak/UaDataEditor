@@ -1,6 +1,5 @@
 import math
 from typing import Any
-
 from .konfiguracja import pelna_nazwa_tabeli, polaczenie
 
 
