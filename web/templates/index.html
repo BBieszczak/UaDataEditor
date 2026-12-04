@@ -9,11 +9,14 @@
 
 {% if blad_bazy %}
 <div class="alert alert-error" role="alert">
-    <strong>Błąd połączenia z bazą danych:</strong> {{ blad_bazy }}
+    <strong>{{ blad_tytul }}:</strong> {{ blad_bazy }}
 </div>
 {% endif %}
 
 <section class="card">
+    {% if blad_bazy and not wskazniki %}
+    <a href="/" class="btn btn-primary">Powrót do listy wskaźników</a>
+    {% else %}
     <form class="search-form" method="get" action="/">
         <label for="wskaznik-select">Wybierz wskaźnik z listy:</label>
         <select id="wskaznik-select" name="wskaznik" onchange="this.form.submit()">
@@ -26,8 +29,10 @@
         </select>
         <button type="submit" class="btn btn-primary">Pokaż rekordy</button>
     </form>
+    {% endif %}
 </section>
 
+{% if not blad_bazy %}
 <section class="card">
     {% if not wybrany_wskaznik %}
     <div class="empty-state">
@@ -67,4 +72,5 @@
     </div>
     {% endif %}
 </section>
+{% endif %}
 {% endblock %}

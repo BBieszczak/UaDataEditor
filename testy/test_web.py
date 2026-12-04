@@ -42,9 +42,11 @@ class TestAplikacjiWebowej(unittest.TestCase):
 
     @patch("web.app.pobierz_wskazniki", side_effect=RuntimeError("Brak SQL"))
     def test_strona_glowna_blad_bazy(self, _mock_wskazniki):
-        resp = self.client.get("/")
+        resp = self.client.get("/?wskaznik=Ludno%C5%9B%C4%87")
         self.assertEqual(resp.status_code, 503)
         self.assertIn("Brak SQL", resp.text)
+        self.assertIn("Powrót do listy wskaźników", resp.text)
+        self.assertNotIn("Brak rekordów dla wybranego wskaźnika", resp.text)
 
     @patch("web.app.pobierz_rekord_po_id")
     def test_formularz_edycji_get(self, mock_pobierz):
@@ -56,9 +58,12 @@ class TestAplikacjiWebowej(unittest.TestCase):
         self.assertIn("<textarea", resp.text)
 
         mock_pobierz.return_value = None
-        resp_404 = self.client.get("/rekord/999")
+        resp_404 = self.client.get("/rekord/999?wskaznik=Test")
         self.assertEqual(resp_404.status_code, 404)
+        self.assertIn("Nie znaleziono rekordu", resp_404.text)
         self.assertIn("Rekord o ID 999 nie istnieje", resp_404.text)
+        self.assertNotIn("Błąd połączenia z bazą danych", resp_404.text)
+        self.assertNotIn("Brak rekordów dla wybranego wskaźnika", resp_404.text)
 
     @patch("web.app.zapisz_rekord_w_bazie")
     @patch("web.app.pobierz_rekord_po_id", return_value=REKORD)

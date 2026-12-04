@@ -10,6 +10,7 @@ class TestWalidatoraBazy(unittest.TestCase):
 
     def test_kolumny_calkowite(self):
         self.assertEqual(waliduj_wartosc("2024", "year"), 2024)
+        self.assertEqual(waliduj_wartosc("2024", "Year"), 2024)
         self.assertEqual(waliduj_wartosc(" 5 ", "order"), 5)
         self.assertEqual(waliduj_wartosc("123", "id"), 123)
 
@@ -19,12 +20,12 @@ class TestWalidatoraBazy(unittest.TestCase):
 
     def test_kolumny_procentowe(self):
         self.assertEqual(waliduj_wartosc("15.5", "value_change_percent"), 15.5)
-        self.assertEqual(waliduj_wartosc("15,5", "value_share_percent"), 15.5)
+        self.assertEqual(waliduj_wartosc("15,5", "Value_Share_Percent"), 15.5)
         self.assertEqual(waliduj_wartosc(" 12% ", "value_change_percent"), 12.0)
         self.assertEqual(waliduj_wartosc("-5,2%", "value_share_percent"), -5.2)
         self.assertEqual(waliduj_wartosc("0", "value_change_percent"), 0.0)
 
-        for bad in ("brak danych", "15.5.5"):
+        for bad in ("brak danych", "15.5.5", "inf", "-inf", "nan"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 waliduj_wartosc(bad, "value_change_percent")
 

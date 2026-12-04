@@ -27,8 +27,15 @@ def _url_listy(wskaznik: str | None = None, zapisano: int | None = None) -> str:
     return f"/?{urlencode(params)}" if params else "/"
 
 
-def _render_index(request: Request, wskaznik: str | None = None, zapisano: int | None = None, blad: str | None = None, status_code: int = 200):
-    wybrany = (wskaznik or "").strip()
+def _render_index(
+    request: Request,
+    wskaznik: str | None = None,
+    zapisano: int | None = None,
+    blad: str | None = None,
+    blad_tytul: str = "Błąd połączenia z bazą danych",
+    status_code: int = 200,
+):
+    wybrany = wskaznik if (wskaznik and wskaznik.strip()) else ""
     wskazniki, rekordy = [], []
     if blad is None:
         try:
@@ -45,6 +52,7 @@ def _render_index(request: Request, wskaznik: str | None = None, zapisano: int |
         "rekordy": rekordy,
         "zapisano": zapisano,
         "blad_bazy": blad,
+        "blad_tytul": blad_tytul,
     }
     return templates.TemplateResponse(request, "index.html", ctx, status_code=status_code)
 
@@ -76,7 +84,7 @@ def _pobierz_rekord(request: Request, record_id: int, wskaznik: str):
     except Exception as exc:
         return None, _render_index(request, wskaznik, blad=f"Nie udało się pobrać rekordu o ID {record_id}: {exc}", status_code=503)
     if rekord is None:
-        return None, _render_index(request, wskaznik, blad=f"Rekord o ID {record_id} nie istnieje w bazie danych.", status_code=404)
+        return None, _render_index(request, wskaznik, blad=f"Rekord o ID {record_id} nie istnieje w bazie danych.", blad_tytul="Nie znaleziono rekordu", status_code=404)
     return rekord, None
 
 
@@ -87,23 +95,23 @@ def strona_glowna(request: Request, wskaznik: str | None = None, zapisano: int |
 
 @app.get("/rekord/{record_id}", response_class=HTMLResponse)
 def formularz_edycji(request: Request, record_id: int, wskaznik: str | None = None):
-    rekord, blad_resp = _pobierz_rekord(request, record_id, (wskaznik or "").strip())
+    rekord, blad_resp = _pobierz_rekord(request, record_id, wskaznik or "")
     if blad_resp:
         return blad_resp
-    powrot = (wskaznik or rekord.get("indicator_name") or "").strip()
+    powrot = wskaznik or rekord.get("indicator_name") or ""
     return _render_edycja(request, record_id, rekord, powrot)
 
 
 @app.post("/rekord/{record_id}", response_class=HTMLResponse)
 async def zapisz_edycje(request: Request, record_id: int, wskaznik: str | None = None):
     form_data = {k: str(v) for k, v in (await request.form()).items()}
-    powrot = (wskaznik or form_data.get("indicator_name") or "").strip()
+    powrot = wskaznik or form_data.get("indicator_name") or ""
 
     rekord, blad_resp = _pobierz_rekord(request, record_id, powrot)
     if blad_resp:
         return blad_resp
 
-    powrot = (powrot or rekord.get("indicator_name") or "").strip()
+    powrot = powrot or rekord.get("indicator_name") or ""
     zwalidowane, bledy = waliduj_dane_rekordu(form_data, rekord.keys())
     wartosci = {**rekord, **form_data, **{c: rekord[c] for c in rekord if c.lower() == "id"}}
 
@@ -113,7 +121,7 @@ async def zapisz_edycje(request: Request, record_id: int, wskaznik: str | None =
     try:
         zapisz_rekord_w_bazie(record_id, zwalidowane)
     except LookupError:
-        return _render_index(request, powrot, blad=f"Rekord o ID {record_id} został usunięty przed zapisem.", status_code=404)
+        return _render_index(request, powrot, blad=f"Rekord o ID {record_id} został usunięty przed zapisem.", blad_tytul="Nie znaleziono rekordu", status_code=404)
     except Exception as exc:
         return _render_edycja(request, record_id, wartosci, powrot, blad_bazy=f"Nie udało się zapisać zmian w bazie: {exc}", status_code=503)
 
