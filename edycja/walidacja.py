@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Mapping
+import math
 from typing import Any
 
 KOLUMNY_CALKOWITE = ("id", "order", "year")
@@ -9,15 +10,19 @@ def waliduj_wartosc(new_value: str | None, col_name: str, col_type: Any = None) 
     """Sprawdza i konwertuje wartość tekstową na typ docelowy lub None."""
     if new_value is None or str(new_value).strip() == "":
         return None
-    if col_name in KOLUMNY_CALKOWITE:
+    klucz = col_name.lower()
+    if klucz in KOLUMNY_CALKOWITE:
         try:
             return int(new_value)
         except ValueError:
             raise ValueError(f"Wymagana liczba całkowita dla '{col_name}', a podano '{new_value}'")
-    if col_name in KOLUMNY_PROCENTOWE:
+    if klucz in KOLUMNY_PROCENTOWE:
         czysta = str(new_value).replace("%", "").replace(",", ".").strip()
         try:
-            return float(czysta)
+            wynik = float(czysta)
+            if not math.isfinite(wynik):
+                raise ValueError
+            return wynik
         except ValueError:
             raise ValueError(f"Wymagana liczba (np. 15.5) dla '{col_name}', a podano '{new_value}'")
     return str(new_value)

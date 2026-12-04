@@ -28,9 +28,10 @@ class TestKonfiguracjiIWczytywania(unittest.TestCase):
             self.assertIn(r"SERVER=localhost\SQLEXPRESS", conn_str)
             self.assertIn("Trusted_Connection=yes", conn_str)
 
-        env = {"DB_SERVER": "sql.firma", "DB_NAME": "D_UKR_PROD", "DB_TRUSTED_CONNECTION": "no", "DB_USER": "edytor", "DB_PASSWORD": "tajne"}
+        env = {"DB_DRIVER": "ODBC Driver 18 for SQL Server", "DB_SERVER": "sql.firma", "DB_NAME": "D_UKR_PROD", "DB_TRUSTED_CONNECTION": "no", "DB_USER": "edytor", "DB_PASSWORD": "tajne"}
         with patch.dict(os.environ, env, clear=True):
             conn_str = zbuduj_connection_string()
+            self.assertIn("TrustServerCertificate=yes;", conn_str)
             self.assertIn("UID=edytor;PWD=tajne;", conn_str)
             self.assertNotIn("Trusted_Connection", conn_str)
 
@@ -40,7 +41,7 @@ class TestKonfiguracjiIWczytywania(unittest.TestCase):
 
         with patch.dict(os.environ, {"DB_NAME": "D_UKR; DROP TABLE"}, clear=True):
             with self.assertRaises(ValueError):
-                pelna_nazwa_tabeli()
+                zbuduj_connection_string()
 
     @patch("baza_danych.konfiguracja.pyodbc.connect")
     def test_pobierz_wskazniki_otwiera_i_zamyka_polaczenie(self, mock_connect):

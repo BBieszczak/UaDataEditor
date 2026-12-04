@@ -1,27 +1,35 @@
 from contextlib import contextmanager
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 import pyodbc
 
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
-def pelna_nazwa_tabeli() -> str:
-    """Zwraca nazwę tabeli [DB_NAME].[dbo].[t_tiles] z weryfikacją nazwy bazy."""
-    load_dotenv()
+
+def _nazwa_bazy() -> str:
+    load_dotenv(ENV_PATH)
     db = (os.getenv("DB_NAME") or "D_UKR").strip()
     if not db or not db.replace("_", "").isalnum():
         raise ValueError(f"Nieprawidłowa nazwa bazy DB_NAME: '{db}'")
-    return f"[{db}].[dbo].[t_tiles]"
+    return db
+
+
+def pelna_nazwa_tabeli() -> str:
+    """Zwraca nazwę tabeli [DB_NAME].[dbo].[t_tiles]."""
+    return f"[{_nazwa_bazy()}].[dbo].[t_tiles]"
 
 
 def zbuduj_connection_string() -> str:
     """Buduje connection string ODBC na podstawie .env i zmiennych środowiskowych."""
-    load_dotenv()
+    database = _nazwa_bazy()
     driver = (os.getenv("DB_DRIVER") or "ODBC Driver 17 for SQL Server").strip()
     server = (os.getenv("DB_SERVER") or r"localhost\SQLEXPRESS").strip()
-    database = (os.getenv("DB_NAME") or "D_UKR").strip()
     trusted = (os.getenv("DB_TRUSTED_CONNECTION") or "yes").strip().lower() in {"1", "true", "yes", "tak", "on"}
 
     czesci = [f"DRIVER={{{driver}}}", f"SERVER={server}", f"DATABASE={database}"]
+    if "18" in driver:
+        czesci.append("TrustServerCertificate=yes")
     if trusted:
         czesci.append("Trusted_Connection=yes")
     else:
